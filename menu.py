@@ -12,6 +12,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Iterable, Optional
 
+from blip_cli import configure_stdio
 from blip_cli.crypto import (
     Identity,
     default_identity_path,
@@ -853,6 +854,7 @@ MENU = [
 
 
 def main() -> None:
+    configure_stdio()
     print(BANNER)
     identity = load_or_create_identity()
     app = App(identity)

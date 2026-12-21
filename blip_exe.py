@@ -6,6 +6,8 @@
 
 import sys
 
+from blip_cli import configure_stdio
+
 
 def _run_cli(argv):
     from blip_cli.cli import main
@@ -13,6 +15,7 @@ def _run_cli(argv):
 
 
 if __name__ == "__main__":
+    configure_stdio()
     if len(sys.argv) > 1 and sys.argv[1] == "--cli":
         raise SystemExit(_run_cli(sys.argv[2:]))
 

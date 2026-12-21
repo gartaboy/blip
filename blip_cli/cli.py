@@ -17,7 +17,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Optional
 
-from . import __version__
+from . import __version__, configure_stdio
 from .crypto import (
     Identity,
     default_identity_path,
@@ -782,6 +782,7 @@ def cmd_ping(args: argparse.Namespace, logger: Logger) -> int:
 
 
 def main(argv: Optional[list[str]] = None) -> int:
+    configure_stdio()
     parser = build_parser()
     args = parser.parse_args(argv)
     logger = Logger(
