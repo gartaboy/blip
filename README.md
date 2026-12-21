@@ -11,7 +11,31 @@
 
 Dependency-free CLI for the BLIP LAN mesh: discover peers, exchange messages, and run a JSONL inbox over UDP 42069 / TCP 42070. Requires Python 3.9+ (standard library only).
 
+## Download (Windows)
+
+Ready-to-run `blip-cli.exe` builds are attached to [GitHub Releases](https://github.com/gartaboy/blip/releases/latest). Double-click the exe to open the menu, or run `blip-cli.exe --cli --help` for the command line.
+
 ## Usage
+
+### Interactive menu (easiest)
+
+```sh
+python3 menu.py         # Linux / macOS
+python menu.py          # Windows, or double-click "Запустить BLIP.bat"
+```
+
+The menu keeps a live inbox and peer discovery running while it is open:
+
+- **Чат с человеком** — instant messaging with history, `/ping` and `/выход`.
+- **Написать группе или всем** — groups, online broadcast and sending by numbers.
+- **Кто в сети** — live peer list with a built-in ping check.
+- **Входящие** — last received messages (new ones pop up automatically).
+- **Настройки** — view/change your number and public key.
+
+The profile, groups and message history are stored in the standard config
+directory (`%APPDATA%\blip-cli` on Windows, `~/.config/blip-cli` on Linux/macOS).
+
+### Command line
 
 ```sh
 python cli.py identity --id 1 --name alice          # create/show local identity

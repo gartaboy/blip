@@ -6,6 +6,11 @@
 __pycache__/
 *.pyc
 
+# PyInstaller build output
+build/
+dist/
+*.spec
+
 # Editors / OS
 .vscode/
 .idea/

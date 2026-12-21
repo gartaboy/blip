@@ -248,9 +248,9 @@ def build_parser() -> argparse.ArgumentParser:
     send_parser.add_argument(
         "--discover-timeout",
         type=_positive_float,
-        default=5.0,
+        default=6.0,
         metavar="SEC",
-        help="peer discovery window when --peer-ip is omitted (default: 5)",
+        help="peer discovery window when --peer-ip is omitted (default: 6)",
     )
     send_parser.add_argument(
         "--connect-timeout",
@@ -334,9 +334,9 @@ def build_parser() -> argparse.ArgumentParser:
     ping_parser.add_argument(
         "--discover-timeout",
         type=_positive_float,
-        default=5.0,
+        default=6.0,
         metavar="SEC",
-        help="peer discovery window when --peer-ip is omitted (default: 5)",
+        help="peer discovery window when --peer-ip is omitted (default: 6)",
     )
     ping_parser.add_argument(
         "--json", action="store_true", help="print machine-readable JSON"
@@ -440,12 +440,12 @@ def _resolve_target(
     identity: Identity,
     logger: Logger,
     tcp_port_default: int = DEFAULT_TCP_PORT,
-) -> tuple[str, int]:
+) -> tuple[list[str], int]:
     if getattr(args, "peer_ip", None):
         host = args.peer_ip
         port = args.peer_port or tcp_port_default
         logger.debug(f"direct target: {host}:{port}")
-        return host, port
+        return [host], port
 
     discovery = Discovery(
         identity,
@@ -470,10 +470,14 @@ def _resolve_target(
                 hint="Pass --peer-ip HOST to connect directly, or check the LAN/VPN.",
             )
         port = args.peer_port or peer.tcp_port
+        hosts: list[str] = []
+        for candidate in (peer.ip, *peer.ips):
+            if candidate and candidate not in hosts:
+                hosts.append(candidate)
         logger.info(
-            f"peer #{peer.blip_id} {peer.display_name} at {peer.ip}:{port}"
+            f"peer #{peer.blip_id} {peer.display_name} at {hosts[0]}:{port}"
         )
-        return peer.ip, port
+        return hosts or [peer.ip], port
     finally:
         discovery.stop()
 
@@ -575,7 +579,7 @@ def cmd_send(args: argparse.Namespace, logger: Logger) -> int:
         f"origin={message.origin}"
     )
 
-    host, port = _resolve_target(
+    hosts, port = _resolve_target(
         args, identity=identity, logger=logger, tcp_port_default=args.tcp_port
     )
     if args.peer_ip and not args.no_announce:
@@ -591,18 +595,29 @@ def cmd_send(args: argparse.Namespace, logger: Logger) -> int:
         )
         logger.debug(f"best-effort announce sent ({sent} datagrams)")
 
-    result = send_message_to_peer(
-        identity,
-        args.peer,
-        host,
-        port,
-        message.text,
-        handshake=not args.no_handshake,
-        connect_timeout=args.connect_timeout,
-        handshake_timeout=args.handshake_timeout,
-        wait_reply=args.wait_reply,
-        logger=logger,
-    )
+    result = None
+    last_error: Optional[NetworkError] = None
+    for host in hosts:
+        try:
+            result = send_message_to_peer(
+                identity,
+                args.peer,
+                host,
+                port,
+                message.text,
+                handshake=not args.no_handshake,
+                connect_timeout=args.connect_timeout,
+                handshake_timeout=args.handshake_timeout,
+                wait_reply=args.wait_reply,
+                logger=logger,
+            )
+            break
+        except NetworkError as exc:
+            last_error = exc
+            if len(hosts) > 1:
+                logger.debug(f"target {host}:{port} failed: {exc.message}")
+    if result is None:
+        raise last_error or NetworkError(f"cannot reach peer #{args.peer}")
     payload = {
         "ok": True,
         **result.to_dict(),
@@ -730,10 +745,23 @@ def cmd_listen(args: argparse.Namespace, logger: Logger) -> int:
 
 def cmd_ping(args: argparse.Namespace, logger: Logger) -> int:
     identity = _load_identity(args)
-    host, port = _resolve_target(
+    hosts, port = _resolve_target(
         args, identity=identity, logger=logger, tcp_port_default=args.tcp_port
     )
-    latency = ping_peer(host, port, timeout=args.timeout, logger=logger)
+    host = hosts[0]
+    latency = None
+    last_error: Optional[NetworkError] = None
+    for candidate in hosts:
+        try:
+            latency = ping_peer(candidate, port, timeout=args.timeout, logger=logger)
+            host = candidate
+            break
+        except NetworkError as exc:
+            last_error = exc
+            if len(hosts) > 1:
+                logger.debug(f"ping {candidate}:{port} failed: {exc.message}")
+    if latency is None:
+        raise last_error or NetworkError(f"cannot reach peer #{args.peer}")
     payload = {
         "ok": True,
         "peerId": args.peer,
